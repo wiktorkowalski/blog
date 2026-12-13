@@ -1,9 +1,9 @@
 import type { APIRoute } from "astro";
-import { formatDate, getPosts, type Post } from "../../lib/posts";
+import { formatDate, getAllPosts, type Post } from "../../lib/posts";
 import { renderOg } from "../../lib/og";
 
 export async function getStaticPaths() {
-  const posts = await getPosts();
+  const posts = await getAllPosts();
   return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
 }
 

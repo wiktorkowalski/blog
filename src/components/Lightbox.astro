@@ -1,0 +1,339 @@
+---
+// Full-screen photo viewer for the photo galleries in a post (see src/lib/photos-plugin.mjs).
+// Click a photo to open it, then arrows / swipe to move and Esc to close. No JS = plain images.
+//
+// The small photo from the page shows at once and the sharp one replaces it when it has loaded
+// (the LED is amber while it loads). The neighbours are preloaded.
+interface Props {
+  lang?: "en" | "pl";
+}
+const { lang = "en" } = Astro.props;
+const t = {
+  en: {
+    label: "Photo viewer",
+    close: "Close",
+    prev: "Previous photo",
+    next: "Next photo",
+    open: "Enlarge photo",
+  },
+  pl: {
+    label: "Przeglądarka zdjęć",
+    close: "Zamknij",
+    prev: "Poprzednie zdjęcie",
+    next: "Następne zdjęcie",
+    open: "Powiększ zdjęcie",
+  },
+}[lang];
+---
+
+<dialog class="lightbox" tabindex="-1" aria-label={t.label} data-open-label={t.open}>
+  <div class="stage">
+    <img alt="" />
+  </div>
+  <div class="bar">
+    <span class="led amber" aria-hidden="true"></span>
+    <span class="label count"></span>
+    <p class="cap" aria-live="polite"></p>
+  </div>
+  <button class="nav prev" type="button" aria-label={t.prev}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M15 5l-7 7 7 7"></path>
+    </svg>
+  </button>
+  <button class="nav next" type="button" aria-label={t.next}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 5l7 7-7 7"></path>
+    </svg>
+  </button>
+  <button class="close" type="button" aria-label={t.close}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18"></path>
+    </svg>
+  </button>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.lightbox")!;
+  const photos = [...document.querySelectorAll<HTMLImageElement>(".prose .photos img")];
+  const big = dialog.querySelector("img")!;
+  const cap = dialog.querySelector(".cap")!;
+  const count = dialog.querySelector(".count")!;
+  const led = dialog.querySelector(".led")!;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const loaded = new Set<number>();
+  let i = 0;
+  let opened = 0;
+
+  // The sharp version: the same srcset as on the page, picked for the full screen.
+  function load(n: number): Promise<HTMLImageElement> {
+    const img = photos[n];
+    const full = new Image();
+    full.sizes = "100vw";
+    full.srcset = img.srcset;
+    full.src = img.src;
+    return full.decode().then(() => (loaded.add(n), full));
+  }
+  const wrap = (n: number) => (n + photos.length) % photos.length;
+
+  function show(n: number) {
+    i = wrap(n);
+    const img = photos[i];
+    big.style.setProperty("--ar", String((img.width || 4) / (img.height || 3)));
+    big.removeAttribute("srcset");
+    // The photo as the page already shows it, if it has loaded: a placeholder for the sharp one.
+    big.src = img.complete && img.naturalWidth ? img.currentSrc : "";
+    big.alt = img.alt;
+    cap.textContent = img.closest(".photo")?.querySelector("figcaption")?.textContent ?? img.alt;
+    count.textContent = `${pad(i + 1)} / ${pad(photos.length)}`;
+    dialog.classList.toggle("loading", !loaded.has(i));
+    led.classList.toggle("amber", !loaded.has(i));
+    const current = i;
+    load(current)
+      .then((full) => {
+        if (current !== i) return;
+        big.sizes = "100vw";
+        big.srcset = full.srcset;
+        big.src = full.src;
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (current !== i) return;
+        dialog.classList.remove("loading");
+        led.classList.remove("amber");
+        if (photos.length > 1) for (const m of [wrap(i + 1), wrap(i - 1)]) load(m).catch(() => {});
+      });
+  }
+
+  photos.forEach((img, n) => {
+    img.tabIndex = 0;
+    img.setAttribute("role", "button");
+    img.setAttribute("aria-label", `${dialog.dataset.openLabel}: ${img.alt}`);
+    const open = () => {
+      opened = n;
+      show(n);
+      dialog.showModal();
+      // Keys work at once, and no button shows a focus ring until Tab is pressed.
+      dialog.focus();
+    };
+    img.addEventListener("click", open);
+    img.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        open();
+      }
+    });
+  });
+
+  dialog.querySelector(".prev")!.addEventListener("click", () => show(i - 1));
+  dialog.querySelector(".next")!.addEventListener("click", () => show(i + 1));
+  dialog.querySelector(".close")!.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => {
+    // A click on the dark area around the photo closes the viewer.
+    if (e.target === dialog || (e.target as Element).classList.contains("stage")) dialog.close();
+  });
+  dialog.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") show(i - 1);
+    else if (e.key === "ArrowRight") show(i + 1);
+    else if (e.key === "Home") show(0);
+    else if (e.key === "End") show(photos.length - 1);
+  });
+  dialog.addEventListener("close", () => {
+    // Back on the page, land on the photo that was open last, not the one that was clicked.
+    if (i === opened) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    photos[i].focus({ preventScroll: true });
+    photos[i].scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  });
+
+  // Swipe left / right with one finger. Two fingers are a pinch zoom: leave them alone.
+  let start: { x: number; y: number } | null = null;
+  dialog.addEventListener(
+    "touchstart",
+    (e) => (start = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null),
+    { passive: true },
+  );
+  dialog.addEventListener("touchend", (e) => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) show(dx < 0 ? i + 1 : i - 1);
+    start = null;
+  });
+</script>
+
+<style>
+  .lightbox {
+    --bar: 3.5rem;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #07090bf5;
+    color: var(--text);
+    overflow: hidden;
+    outline: none;
+  }
+  .lightbox[open] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    animation: lightbox-in 0.18s ease-out;
+  }
+  .lightbox::backdrop {
+    background: #000c;
+  }
+  /* The page behind does not scroll while the viewer is open. */
+  :global(html:has(dialog.lightbox[open])) {
+    overflow: hidden;
+  }
+  .stage {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    padding: 1rem 4.5rem 0.75rem;
+  }
+  img {
+    /* As big as fits, whatever the size of the file that is loaded right now. */
+    --w: calc(100vw - 9rem);
+    --h: calc(100dvh - var(--bar) - 1.75rem);
+    display: block;
+    width: min(var(--w), var(--h) * var(--ar, 1.3333));
+    height: auto;
+    aspect-ratio: var(--ar, 1.3333);
+    object-fit: contain;
+    background: var(--metal-lo);
+    border: 1px solid var(--edge);
+    border-radius: 3px;
+    box-shadow: 0 16px 48px #000a;
+    transition: filter 0.2s;
+  }
+  .loading img {
+    filter: saturate(0.85) brightness(0.92);
+  }
+  /* Status bar: LED (amber while loading), frame counter, caption. */
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--bar);
+    padding: 0.6rem 1rem;
+    background: linear-gradient(180deg, var(--metal-hi), var(--metal) 40%, var(--metal-lo));
+    border-top: 1px solid var(--edge);
+    box-shadow: 0 1px 0 #ffffff0d inset;
+  }
+  .loading .led {
+    animation: lightbox-blink 0.7s steps(2, jump-none) infinite;
+  }
+  .count {
+    white-space: nowrap;
+    color: var(--text);
+  }
+  .cap {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: var(--muted);
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--edge);
+  }
+  button {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--text);
+    background: linear-gradient(180deg, var(--metal-hi), var(--metal));
+    border: 1px solid var(--edge);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--muted);
+    color: var(--led);
+  }
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .close {
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+  .nav {
+    top: calc((100dvh - var(--bar)) / 2);
+    transform: translateY(-50%);
+  }
+  .prev {
+    left: 0.75rem;
+  }
+  .next {
+    right: 0.75rem;
+  }
+  @media (max-width: 40rem) {
+    /* Phones: the photo takes the full width, the arrows move into the bar. */
+    .lightbox {
+      --bar: 5.5rem;
+    }
+    .stage {
+      padding: 3.75rem 0.5rem 0.75rem;
+    }
+    img {
+      --w: calc(100vw - 1rem);
+      --h: calc(100dvh - var(--bar) - 4.5rem);
+    }
+    .bar {
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 0.3rem 0.6rem;
+      padding: 0.5rem 6.75rem 0.5rem 0.75rem;
+    }
+    .cap {
+      flex-basis: 100%;
+      padding-left: 0;
+      border-left: 0;
+      font-size: 0.875rem;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+    .nav {
+      top: auto;
+      bottom: calc((var(--bar) - 44px) / 2);
+      transform: none;
+    }
+    .prev {
+      left: auto;
+      right: calc(0.75rem + 44px + 0.4rem);
+    }
+  }
+  @keyframes lightbox-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes lightbox-blink {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lightbox[open],
+    .loading .led {
+      animation: none;
+    }
+    img {
+      transition: none;
+    }
+  }
+</style>

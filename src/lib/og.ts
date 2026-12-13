@@ -10,10 +10,17 @@ const loadFonts = () =>
     font("jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff"),
     font("jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff"),
     font("ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff"),
-  ]).then(([mono, monoBold, sans]) => [
+    // latin-ext for Polish titles (ą, ł, ż…); satori falls back to these per glyph.
+    font("jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff"),
+    font("jetbrains-mono/files/jetbrains-mono-latin-ext-700-normal.woff"),
+    font("ibm-plex-sans/files/ibm-plex-sans-latin-ext-600-normal.woff"),
+  ]).then(([mono, monoBold, sans, monoExt, monoBoldExt, sansExt]) => [
     { name: "mono", data: mono, weight: 400 as const },
     { name: "mono", data: monoBold, weight: 700 as const },
     { name: "sans", data: sans, weight: 600 as const },
+    { name: "mono", data: monoExt, weight: 400 as const },
+    { name: "mono", data: monoBoldExt, weight: 700 as const },
+    { name: "sans", data: sansExt, weight: 600 as const },
   ]));
 
 // Tiny hyperscript so we don't need React for satori.

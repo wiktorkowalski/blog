@@ -99,6 +99,81 @@ a:hover { color: var(--text); }
   font: .875rem/1.6 var(--mono);
   padding: 1rem; border: 1px solid var(--edge); border-radius: 3px; overflow-x: auto;
 }
-.prose blockquote { margin: 1.5rem 0; padding-left: 1rem; border-left: 3px solid var(--amber); color: var(--muted); }
-.prose table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
-.prose th, .prose td { border: 1px solid var(--edge); padding: .4rem .6rem; text-align: left; }
+.prose blockquote {
+  margin: 1.5rem 0; padding: .75rem 1rem; color: var(--muted);
+  background: var(--metal-lo); border: 1px solid var(--edge); border-left: 3px solid var(--amber); border-radius: 3px;
+}
+.prose blockquote > :first-child { margin-top: 0; }
+.prose blockquote > :last-child { margin-bottom: 0; }
+
+/* Tables (wrapped in .table-wrap by src/lib/photos-plugin.mjs so a wide one scrolls on its own) */
+.prose .table-wrap {
+  margin: 1.5rem 0; overflow-x: auto;
+  background: var(--metal-lo); border: 1px solid var(--edge); border-radius: 3px;
+}
+.prose table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.prose th, .prose td { padding: .5rem .9rem; text-align: left; border-bottom: 1px solid var(--edge); }
+.prose th {
+  font: 600 .75rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  background: var(--metal);
+}
+.prose tbody tr:last-child td { border-bottom: 0; }
+.prose td[align="right"], .prose th[align="right"] { text-align: right; white-space: nowrap; }
+.prose td[align="center"], .prose th[align="center"] { text-align: center; }
+/* A bold last row is a total. */
+.prose tbody tr:last-child:has(strong) td { border-top: 1px solid var(--muted); background: var(--metal); }
+
+/* Photos (paragraphs of images, see src/lib/photos-plugin.mjs)
+   Galleries are wider than the text column on desktop. Each photo carries its aspect ratio
+   as --ar and each row the total as --sum, so the rows are justified without cropping. */
+.prose { counter-reset: photo; --gallery: min(62rem, 100vw - 3rem); --bleed: min(0px, calc((100% - var(--gallery)) / 2)); }
+.prose .photos { margin: 2rem var(--bleed); display: grid; gap: .5rem; justify-items: center; }
+.prose .photos .row {
+  display: flex; gap: .5rem; width: 100%;
+  /* Never taller than the screen: a row of portraits gets narrower instead. */
+  max-width: calc(var(--sum) * min(88vh, 48rem));
+}
+.prose .photos.single .row { max-width: min(calc(var(--sum) * min(88vh, 48rem)), var(--w, 100%)); }
+.prose .photo { margin: 0; min-width: 0; flex: calc(var(--ar) * 100) 1 0; counter-increment: photo; }
+.prose .photo img {
+  display: block; width: 100%; height: auto; aspect-ratio: var(--ar);
+  background: var(--metal-lo); cursor: zoom-in;
+  transition: border-color .15s, filter .15s;
+}
+.prose .photo img:hover { border-color: var(--muted); filter: brightness(1.08); }
+.prose .photo figcaption {
+  display: flex; gap: .6em; margin-top: .45rem;
+  font: .75rem/1.45 var(--mono); color: var(--muted);
+}
+.prose .photos.single figcaption { justify-content: center; font-size: .8rem; }
+@media (max-width: 40rem) {
+  /* Phones: at most two photos side by side, the third wraps and fills the line. */
+  .prose .photos .row { flex-wrap: wrap; }
+  .prose .photo { flex-basis: calc(var(--ar) * 36%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prose .photo img { transition: none; }
+}
+
+/* Photo stories (posts with a `cover`): numbered sections with a rule, like unit labels */
+.journal .prose { counter-reset: photo section; }
+.journal .prose h2 {
+  counter-increment: section;
+  margin: 4rem 0 1rem; font-size: 1.65rem;
+  /* the rule next to the number */
+  background: linear-gradient(90deg, var(--edge), transparent) no-repeat 3rem .72rem / calc(100% - 3rem) 1px;
+}
+.journal .prose h2::before {
+  content: counter(section, decimal-leading-zero);
+  display: block; width: fit-content; margin-bottom: .8rem;
+  font: 600 .75rem/1 var(--mono); letter-spacing: .08em; color: var(--led);
+  border: 1px solid var(--edge); border-radius: 2px; padding: .3rem .45rem; background: var(--metal-lo);
+}
+.journal .prose .photo figcaption::before {
+  /* frame number, like a port label */
+  content: counter(photo, decimal-leading-zero); flex: none;
+  color: var(--led); opacity: .8; letter-spacing: .04em;
+}
+.journal .prose blockquote { font: 600 .95rem/1.6 var(--mono); color: var(--text); }
+.journal .prose blockquote p::before { content: "> "; color: var(--amber); }
+.prose hr { border: 0; border-top: 1px solid var(--edge); margin: 2.5rem 0; }

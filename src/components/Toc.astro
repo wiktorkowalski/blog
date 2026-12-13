@@ -2,16 +2,19 @@
 import type { MarkdownHeading } from "astro";
 interface Props {
   headings: MarkdownHeading[];
+  label?: string;
 }
+const { label = "Contents" } = Astro.props;
 const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3);
 ---
 
 {items.length > 2 && (
   <details class="toc">
     <summary>
-      <span class="label">Contents</span>
+      <span class="label">{label}</span>
+      <span class="label count">{items.filter((h) => h.depth === 2).length}</span>
     </summary>
-    <ol>
+    <ol class:list={{ long: items.length > 6 }}>
       {items.map((h) => (
         <li class:list={{ sub: h.depth === 3 }}>
           <a href={`#${h.slug}`}>{h.text}</a>
@@ -34,17 +37,56 @@ const items = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3)
     min-height: 32px;
     display: flex;
     align-items: center;
+    gap: 0.6rem;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "+";
+    font: 600 0.9rem/1 var(--mono);
+    color: var(--led);
+    width: 0.6rem;
+  }
+  [open] > summary::before {
+    content: "−";
+  }
+  .count {
+    margin-left: auto;
+    opacity: 0.7;
   }
   ol {
     list-style: none;
     margin: 0.5rem 0;
-    padding: 0;
+    padding: 0.6rem 0 0;
+    border-top: 1px solid var(--edge);
     font-size: 0.95rem;
+    counter-reset: toc;
   }
   li {
     padding: 0.15rem 0;
+    break-inside: avoid;
+  }
+  li:not(.sub) {
+    counter-increment: toc;
+    display: flex;
+    gap: 0.7rem;
+    align-items: baseline;
+  }
+  li:not(.sub)::before {
+    content: counter(toc, decimal-leading-zero);
+    font: 0.75rem/1 var(--mono);
+    color: var(--muted);
+    flex: none;
   }
   .sub {
-    padding-left: 1rem;
+    padding-left: 2.1rem;
+  }
+  @media (min-width: 40rem) {
+    .long {
+      columns: 2;
+      column-gap: 2rem;
+    }
   }
 </style>
