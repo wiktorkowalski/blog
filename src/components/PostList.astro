@@ -1,10 +1,11 @@
 ---
-import { formatDate, slugify, type Post } from "../lib/posts";
+import { formatDate, getAllPosts, postUrl, slugify, translations, type Post } from "../lib/posts";
 interface Props {
   posts: Post[];
   label?: string;
 }
 const { posts, label = "NAS-01" } = Astro.props;
+const all = await getAllPosts();
 ---
 
 <section class="unit nas" aria-label="Posts">
@@ -31,8 +32,15 @@ const { posts, label = "NAS-01" } = Astro.props;
             <a href={`/${post.id}/`}>{post.data.title}</a>
           </h2>
           <p>{post.data.description}</p>
-          {post.data.tags.length > 0 && (
+          {(post.data.tags.length > 0 || translations(post, all).length > 0) && (
             <ul class="tags">
+              {translations(post, all).map((p) => (
+                <li>
+                  <a class="tag lang" href={postUrl(p)} hreflang={p.data.lang} title={p.data.title}>
+                    {p.data.lang.toUpperCase()}
+                  </a>
+                </li>
+              ))}
               {post.data.tags.map((t) => (
                 <li>
                   <a class="tag" href={`/tags/${slugify(t)}/`}>
@@ -98,6 +106,10 @@ const { posts, label = "NAS-01" } = Astro.props;
   p {
     margin: 0 0 0.6rem;
     color: var(--muted);
+  }
+  .tag.lang {
+    color: var(--led);
+    border-color: var(--led);
   }
   .tags {
     display: flex;

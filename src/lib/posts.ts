@@ -1,11 +1,32 @@
 import { getCollection, type CollectionEntry } from "astro:content";
 
 export type Post = CollectionEntry<"blog">;
+export type Lang = "en" | "pl";
 
+const visible = ({ data }: Post) => import.meta.env.DEV || !data.draft;
+const byDate = (a: Post, b: Post) => b.data.date.valueOf() - a.data.date.valueOf();
+
+// The main (English) posts: the list, tags, RSS and posts.json.
 // Drafts show up in `npm run dev`, never in a build.
 export async function getPosts(): Promise<Post[]> {
-  const posts = await getCollection("blog", ({ data }) => import.meta.env.DEV || !data.draft);
-  return posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+  const posts = await getCollection("blog", (p) => visible(p) && p.data.lang === "en");
+  return posts.sort(byDate);
+}
+
+// Every post in every language, for the post pages themselves.
+export async function getAllPosts(): Promise<Post[]> {
+  const posts = await getCollection("blog", visible);
+  return posts.sort(byDate);
+}
+
+// The folder name, shared by all language versions of a post.
+export const baseSlug = (post: Post) => post.id.replace(/^pl\//, "");
+
+export const postUrl = (post: Post) => `/${post.id}/`;
+
+// The other language versions of a post, e.g. the PL one for an EN post.
+export function translations(post: Post, all: Post[]): Post[] {
+  return all.filter((p) => p.id !== post.id && baseSlug(p) === baseSlug(post));
 }
 
 export const slugify = (s: string) =>

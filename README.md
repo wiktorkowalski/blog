@@ -24,7 +24,21 @@ Astro static blog, hosted on Cloudflare Workers (static assets).
 3. `npm run dev` → http://localhost:4321 with hot reload. Drafts are visible in dev only.
 4. Push a branch / open a PR → Cloudflare builds a preview URL. Remove `draft: true` and merge to `master` to publish.
 
-The URL is `/<slug>/`. Use `##` for sections (the title is the page's `#`). A link preview image is generated for every post automatically.
+The URL is `/<slug>/`.
+
+### Photos, cover and a Polish version
+
+- Image lines in one paragraph become a photo row; a single image becomes a wide photo. The caption is the image title (or the alt text):
+
+  ```md
+  ![Alt text](./a.jpg "Caption")
+  ![Alt text](./b.jpg "Caption")
+  ```
+
+  Click any photo to open the lightbox.
+- `cover: ./photo.jpg` (plus optional `coverAlt`) in the frontmatter shows a cover under the title and switches on the photo-story look.
+- A Polish version goes next to it as `index.pl.md` with `lang: pl`. It lives at `/pl/<slug>/`, gets a PL/EN switch and hreflang links, and stays out of the list, tags, RSS and `posts.json` (the list shows a PL badge instead).
+- Strip GPS from photos before committing them (Astro re-encodes the web versions, but the source files are public in the repo). Use `##` for sections (the title is the page's `#`). A link preview image is generated for every post automatically.
 
 ## Commands
 
